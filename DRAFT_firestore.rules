@@ -1,0 +1,360 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // Pillar 0: Global Safety Net (Default Deny)
+    // =========================================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Global Primitives & Identity Helpers
+    // =========================================================================
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedSignedIn() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isVerifiedSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isVerifiedSignedIn() && (
+        request.auth.token.email == 'sohijain1505@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // =========================================================================
+    // Validation Blueprints (Synchronized verbatim with firebase-blueprint.json)
+    // =========================================================================
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['uid', 'email', 'grantedBy', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'grantedBy', 'createdAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.grantedBy is string && data.grantedBy.size() >= 1 && data.grantedBy.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'email', 'displayName', 'role',
+          'subscriptionPlan', 'subscriptionStatus', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'photoURL', 'role',
+          'subscriptionPlan', 'subscriptionStatus', 'stripeCustomerId',
+          'subscriptionRenewAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && data.role in ['driver', 'admin']
+        && data.subscriptionPlan in ['payg', 'commuter', 'unlimited']
+        && data.subscriptionStatus in ['active', 'past_due', 'canceled']
+        && (!('stripeCustomerId' in data) || (data.stripeCustomerId is string && data.stripeCustomerId.size() <= 128))
+        && (!('subscriptionRenewAt' in data) || data.subscriptionRenewAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVehicle(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'ownerEmail', 'ownerName', 'plateNumber',
+          'vehicleType', 'model', 'color', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid', 'ownerEmail', 'ownerName', 'plateNumber',
+          'vehicleType', 'model', 'color', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerUid)
+        && data.ownerEmail is string && data.ownerEmail.size() >= 3 && data.ownerEmail.size() <= 254
+        && data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 80
+        && data.plateNumber is string && data.plateNumber.size() >= 4 && data.plateNumber.size() <= 15
+        && data.plateNumber.matches('^[A-Z0-9]{4,15}$')
+        && data.vehicleType in ['car', 'bike', 'suv', 'ev']
+        && data.model is string && data.model.size() >= 1 && data.model.size() <= 60
+        && data.color is string && data.color.size() >= 1 && data.color.size() <= 30
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidParkingSession(data) {
+      return data.keys().hasAll([
+          'plateNumber', 'vehicleType', 'ownerUid', 'ownerEmail', 'ownerName',
+          'bayNumber', 'entryCameraId', 'entryTime', 'status',
+          'billingMonth', 'billingDate', 'durationMinutes', 'billableAmountInr',
+          'graceApplied', 'planDiscountInr', 'paymentStatus', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'plateNumber', 'vehicleType', 'ownerUid', 'ownerEmail', 'ownerName',
+          'bayNumber', 'entryCameraId', 'exitCameraId', 'entryTime', 'exitTime',
+          'status', 'billingMonth', 'billingDate', 'durationMinutes', 'billableAmountInr',
+          'graceApplied', 'planDiscountInr', 'paymentStatus', 'scanConfidence',
+          'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.plateNumber is string && data.plateNumber.size() >= 4 && data.plateNumber.size() <= 15
+        && data.plateNumber.matches('^[A-Z0-9]{4,15}$')
+        && data.vehicleType in ['car', 'bike', 'suv', 'ev']
+        && isValidId(data.ownerUid)
+        && data.ownerEmail is string && data.ownerEmail.size() <= 254
+        && data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 80
+        && data.bayNumber is string && data.bayNumber.size() >= 1 && data.bayNumber.size() <= 16
+        && data.bayNumber.matches('^[A-Z0-9\\-]{1,16}$')
+        && data.entryCameraId is string && data.entryCameraId.size() >= 1 && data.entryCameraId.size() <= 40
+        && (!('exitCameraId' in data) || (data.exitCameraId is string && data.exitCameraId.size() <= 40))
+        && data.entryTime is timestamp
+        && (!('exitTime' in data) || data.exitTime is timestamp)
+        && data.status in ['active', 'completed']
+        && data.billingMonth is string && data.billingMonth.size() == 7 && data.billingMonth.matches('^\\d{4}-\\d{2}$')
+        && data.billingDate is string && data.billingDate.size() == 10 && data.billingDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.durationMinutes is number && data.durationMinutes >= 0 && data.durationMinutes <= 525600
+        && data.billableAmountInr is number && data.billableAmountInr >= 0 && data.billableAmountInr <= 500000
+        && data.graceApplied is bool
+        && data.planDiscountInr is number && data.planDiscountInr >= 0 && data.planDiscountInr <= 500000
+        && data.paymentStatus in ['unbilled', 'included_in_plan', 'paid']
+        && (!('scanConfidence' in data) || (data.scanConfidence is number && data.scanConfidence >= 0 && data.scanConfidence <= 100))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 240))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMonthlyInvoice(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'ownerEmail', 'ownerName', 'billingMonth',
+          'totalSessions', 'totalMinutes', 'grossAmountInr', 'planDiscountInr',
+          'amountDueInr', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid', 'ownerEmail', 'ownerName', 'billingMonth',
+          'totalSessions', 'totalMinutes', 'grossAmountInr', 'planDiscountInr',
+          'amountDueInr', 'status', 'planApplied', 'stripeSessionId', 'paidAt',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerUid)
+        && data.ownerEmail is string && data.ownerEmail.size() >= 3 && data.ownerEmail.size() <= 254
+        && data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 80
+        && data.billingMonth is string && data.billingMonth.size() == 7 && data.billingMonth.matches('^\\d{4}-\\d{2}$')
+        && data.totalSessions is number && data.totalSessions >= 0 && data.totalSessions <= 10000
+        && data.totalMinutes is number && data.totalMinutes >= 0 && data.totalMinutes <= 525600
+        && data.grossAmountInr is number && data.grossAmountInr >= 0 && data.grossAmountInr <= 1000000
+        && data.planDiscountInr is number && data.planDiscountInr >= 0 && data.planDiscountInr <= 1000000
+        && data.amountDueInr is number && data.amountDueInr >= 0 && data.amountDueInr <= 1000000
+        && data.status in ['open', 'paid']
+        && (!('planApplied' in data) || (data.planApplied is string && data.planApplied.size() <= 30))
+        && (!('stripeSessionId' in data) || (data.stripeSessionId is string && data.stripeSessionId.size() <= 160))
+        && (!('paidAt' in data) || data.paidAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLotSettings(data) {
+      return data.keys().hasAll([
+          'facilityName', 'totalBays', 'gracePeriodMinutes', 'hourlyRateInr',
+          'currency', 'frontCameraLabel', 'exitCameraLabel', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'facilityName', 'totalBays', 'gracePeriodMinutes', 'hourlyRateInr',
+          'currency', 'frontCameraLabel', 'exitCameraLabel', 'updatedAt'
+        ])
+        && data.facilityName is string && data.facilityName.size() >= 1 && data.facilityName.size() <= 80
+        && data.totalBays is number && data.totalBays >= 1 && data.totalBays <= 500
+        && data.gracePeriodMinutes is number && data.gracePeriodMinutes >= 0 && data.gracePeriodMinutes <= 120
+        && data.hourlyRateInr is number && data.hourlyRateInr >= 1 && data.hourlyRateInr <= 10000
+        && data.currency == 'INR'
+        && data.frontCameraLabel is string && data.frontCameraLabel.size() >= 1 && data.frontCameraLabel.size() <= 60
+        && data.exitCameraLabel is string && data.exitCameraLabel.size() >= 1 && data.exitCameraLabel.size() <= 60
+        && data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection Rules
+    // =========================================================================
+
+    // 1. Admins Registry
+    match /admins/{adminUid} {
+      allow get: if isVerifiedSignedIn() && isValidId(adminUid) && (isAdmin() || request.auth.uid == adminUid);
+      allow list: if isAdmin();
+      allow create: if isVerifiedSignedIn() && isValidId(adminUid)
+        && isValidAdminRecord(incoming())
+        && incoming().uid == adminUid
+        && incoming().createdAt == request.time
+        && isAdmin();
+      allow update: if false;
+      allow delete: if isVerifiedSignedIn() && isValidId(adminUid) && isAdmin();
+    }
+
+    // 2. Users (PII Isolated: Owner or Admin only)
+    match /users/{userId} {
+      allow get: if isVerifiedSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedSignedIn() && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            request.auth.uid == userId
+            && incoming().email == request.auth.token.email
+            && incoming().role == 'driver'
+            && incoming().subscriptionPlan == 'payg'
+            && incoming().subscriptionStatus == 'active'
+          )
+        );
+      allow update: if isVerifiedSignedIn() && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            isOwner(userId)
+            && incoming().role == existing().role
+            && (
+              // Action: Profile Info Update
+              incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt']) ||
+              // Action: Subscription Checkout Sync
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'subscriptionPlan', 'subscriptionStatus', 'stripeCustomerId', 'subscriptionRenewAt', 'updatedAt'
+              ])
+            )
+          )
+        );
+      allow delete: if isVerifiedSignedIn() && isValidId(userId) && isAdmin();
+    }
+
+    // 3. Vehicles
+    match /vehicles/{vehicleId} {
+      allow get: if isVerifiedSignedIn() && isValidId(vehicleId)
+        && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedSignedIn()
+        && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedSignedIn() && isValidId(vehicleId)
+        && isValidVehicle(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().ownerUid == request.auth.uid || isAdmin());
+      allow update: if isVerifiedSignedIn() && isValidId(vehicleId)
+        && isValidVehicle(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            existing().ownerUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'plateNumber', 'vehicleType', 'model', 'color', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isVerifiedSignedIn() && isValidId(vehicleId)
+        && (existing().ownerUid == request.auth.uid || isAdmin());
+    }
+
+    // 4. Parking Sessions
+    match /parkingSessions/{sessionId} {
+      allow get: if isVerifiedSignedIn() && isValidId(sessionId)
+        && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedSignedIn()
+        && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedSignedIn() && isValidId(sessionId)
+        && isValidParkingSession(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            incoming().ownerUid == request.auth.uid
+            && incoming().status == 'active'
+            && incoming().paymentStatus == 'unbilled'
+            && incoming().billableAmountInr == 0
+            && incoming().durationMinutes == 0
+          )
+        );
+      allow update: if isVerifiedSignedIn() && isValidId(sessionId)
+        && isValidParkingSession(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            // Action: Owner settles unpaid completed session via monthly Stripe checkout
+            existing().ownerUid == request.auth.uid
+            && incoming().ownerUid == existing().ownerUid
+            && existing().status == 'completed'
+            && existing().paymentStatus == 'unbilled'
+            && incoming().paymentStatus == 'paid'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['paymentStatus', 'updatedAt'])
+          )
+        );
+      allow delete: if isVerifiedSignedIn() && isValidId(sessionId) && isAdmin();
+    }
+
+    // 5. Monthly Invoices
+    match /monthlyInvoices/{invoiceId} {
+      allow get: if isVerifiedSignedIn() && isValidId(invoiceId)
+        && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedSignedIn()
+        && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedSignedIn() && isValidId(invoiceId)
+        && isValidMonthlyInvoice(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().ownerUid == request.auth.uid || isAdmin());
+      allow update: if isVerifiedSignedIn() && isValidId(invoiceId)
+        && isValidMonthlyInvoice(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().billingMonth == existing().billingMonth
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            // Terminal State Lock: Non-admin cannot alter an already paid invoice
+            existing().ownerUid == request.auth.uid
+            && existing().status == 'open'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'totalSessions', 'totalMinutes', 'grossAmountInr', 'planDiscountInr',
+              'amountDueInr', 'status', 'planApplied', 'stripeSessionId', 'paidAt', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isVerifiedSignedIn() && isValidId(invoiceId) && isAdmin();
+    }
+
+    // 6. Lot Settings (Facility Rate Card & Capacity)
+    match /lotSettings/{settingId} {
+      allow get: if isVerifiedSignedIn() && isValidId(settingId);
+      allow list: if false;
+      allow create: if isVerifiedSignedIn() && isValidId(settingId)
+        && isValidLotSettings(incoming())
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isVerifiedSignedIn() && isValidId(settingId)
+        && isValidLotSettings(incoming())
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow delete: if isVerifiedSignedIn() && isValidId(settingId) && isAdmin();
+    }
+  }
+}

@@ -1,0 +1,488 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted registry document granting lot administrator privileges to a Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "grantedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "grantedBy", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated driver or admin profile including monthly subscription tier and Stripe customer link.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "role": {
+          "type": "string",
+          "enum": ["driver", "admin"]
+        },
+        "subscriptionPlan": {
+          "type": "string",
+          "enum": ["payg", "commuter", "unlimited"]
+        },
+        "subscriptionStatus": {
+          "type": "string",
+          "enum": ["active", "past_due", "canceled"]
+        },
+        "stripeCustomerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "subscriptionRenewAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "slotAlertEnabled": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "role",
+        "subscriptionPlan",
+        "subscriptionStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Vehicle": {
+      "title": "Vehicle",
+      "description": "Registered vehicle license plate linked to a driver account for automated gate matching.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "plateNumber": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 15,
+          "pattern": "^[A-Z0-9]{4,15}$"
+        },
+        "vehicleType": {
+          "type": "string",
+          "enum": ["car", "bike", "suv", "ev"]
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "color": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "ownerEmail",
+        "ownerName",
+        "plateNumber",
+        "vehicleType",
+        "model",
+        "color",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ParkingSession": {
+      "title": "ParkingSession",
+      "description": "Individual vehicle parking session tracked by front entry and nearby exit cameras with pro-rated INR billing.",
+      "type": "object",
+      "properties": {
+        "plateNumber": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 15,
+          "pattern": "^[A-Z0-9]{4,15}$"
+        },
+        "vehicleType": {
+          "type": "string",
+          "enum": ["car", "bike", "suv", "ev"]
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerEmail": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "bayNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16,
+          "pattern": "^[A-Z0-9\\-]{1,16}$"
+        },
+        "entryCameraId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "exitCameraId": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "entryTime": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "exitTime": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "completed"]
+        },
+        "billingMonth": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^\\d{4}-\\d{2}$"
+        },
+        "billingDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "durationMinutes": {
+          "type": "number"
+        },
+        "billableAmountInr": {
+          "type": "number"
+        },
+        "graceApplied": {
+          "type": "boolean"
+        },
+        "planDiscountInr": {
+          "type": "number"
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["unbilled", "included_in_plan", "paid"]
+        },
+        "scanConfidence": {
+          "type": "number"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "plateNumber",
+        "vehicleType",
+        "ownerUid",
+        "ownerEmail",
+        "ownerName",
+        "bayNumber",
+        "entryCameraId",
+        "entryTime",
+        "status",
+        "billingMonth",
+        "billingDate",
+        "durationMinutes",
+        "billableAmountInr",
+        "graceApplied",
+        "planDiscountInr",
+        "paymentStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MonthlyInvoice": {
+      "title": "MonthlyInvoice",
+      "description": "End-of-month consolidated parking statement and Stripe payment receipt for a driver.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "billingMonth": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^\\d{4}-\\d{2}$"
+        },
+        "totalSessions": {
+          "type": "number"
+        },
+        "totalMinutes": {
+          "type": "number"
+        },
+        "grossAmountInr": {
+          "type": "number"
+        },
+        "planDiscountInr": {
+          "type": "number"
+        },
+        "amountDueInr": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "paid"]
+        },
+        "planApplied": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "stripeSessionId": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "paidAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "ownerEmail",
+        "ownerName",
+        "billingMonth",
+        "totalSessions",
+        "totalMinutes",
+        "grossAmountInr",
+        "planDiscountInr",
+        "amountDueInr",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LotSettings": {
+      "title": "LotSettings",
+      "description": "Global parking facility capacity, grace period, hourly INR rate, and dual-camera labels.",
+      "type": "object",
+      "properties": {
+        "facilityName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "totalBays": {
+          "type": "number"
+        },
+        "gracePeriodMinutes": {
+          "type": "number"
+        },
+        "hourlyRateInr": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["INR"]
+        },
+        "frontCameraLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "exitCameraLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "facilityName",
+        "totalBays",
+        "gracePeriodMinutes",
+        "hourlyRateInr",
+        "currency",
+        "frontCameraLabel",
+        "exitCameraLabel",
+        "updatedAt"
+      ]
+    },
+    "LotStatus": {
+      "title": "LotStatus",
+      "description": "Zero-PII aggregate live parking availability and estimated wait time readable by all signed-in users.",
+      "type": "object",
+      "properties": {
+        "totalBays": {
+          "type": "number"
+        },
+        "occupiedBays": {
+          "type": "number"
+        },
+        "availableBays": {
+          "type": "number"
+        },
+        "lotState": {
+          "type": "string",
+          "enum": ["available", "filling_fast", "full"]
+        },
+        "estimatedWaitMinutes": {
+          "type": "number"
+        },
+        "avgStayMinutes": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "totalBays",
+        "occupiedBays",
+        "availableBays",
+        "lotState",
+        "estimatedWaitMinutes",
+        "avgStayMinutes",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted admin UID registry."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles and subscription plans, readable only by owner or admin."
+    },
+    "/vehicles/{vehicleId}": {
+      "schema": { "$ref": "#/entities/Vehicle" },
+      "description": "Driver-registered vehicles mapped by license plate."
+    },
+    "/parkingSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/ParkingSession" },
+      "description": "Real-time active and completed dual-camera parking sessions."
+    },
+    "/monthlyInvoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/MonthlyInvoice" },
+      "description": "Monthly parking usage bills and Stripe settlement records."
+    },
+    "/lotSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/LotSettings" },
+      "description": "Parking facility rate card and bay configuration."
+    },
+    "/lotStatus/{statusId}": {
+      "schema": { "$ref": "#/entities/LotStatus" },
+      "description": "Aggregate real-time parking slot availability and wait-time estimate (zero PII)."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "ParkGuard",
+  "description": "Smart dual-camera AI license plate parking management with 10-minute free grace period, pro-rated hourly billing, Firebase Auth & Firestore sync, Stripe monthly subscriptions, and an admin revenue dashboard.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
